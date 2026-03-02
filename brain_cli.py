@@ -129,7 +129,8 @@ def list(limit):
 @cli.command()
 @click.argument('query')
 @click.option('--limit', '-l', default=10, help='Number of results')
-def search(query, limit):
+@click.option('--threshold', '-t', default=None, type=float, help='Similarity threshold (0-1), overrides config default')
+def search(query, limit, threshold):
     """Search for thoughts semantically.
 
     Example: brain search "artificial intelligence"
@@ -144,7 +145,8 @@ def search(query, limit):
         query_embedding = embedder.generate_embedding(query)
 
         # Search
-        threshold = config['search']['similarity_threshold']
+        if threshold is None:
+            threshold = config['search']['similarity_threshold']
         results = db.semantic_search(query_embedding, limit=limit, threshold=threshold)
 
         if not results:

@@ -83,6 +83,11 @@ async def list_tools() -> list[Tool]:
                         "type": "integer",
                         "description": "Maximum number of results (default: 10)",
                         "default": 10
+                    },
+                    "threshold": {
+                        "type": "number",
+                        "description": "Minimum similarity threshold 0-1, overrides config default (default: 0.3)",
+                        "default": 0.3
                     }
                 },
                 "required": ["query"]
@@ -168,7 +173,7 @@ async def search_brain(arguments: dict) -> list[TextContent]:
     query_embedding = get_embedder().generate_embedding(query)
 
     # Search database
-    threshold = config['search']['similarity_threshold']
+    threshold = arguments.get("threshold", config['search']['similarity_threshold'])
     results = get_db().semantic_search(query_embedding, limit=limit, threshold=threshold)
 
     if not results:
