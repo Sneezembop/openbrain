@@ -24,7 +24,7 @@ A fully local personal knowledge system with semantic search, inspired by [Nate 
 ### 1. Install Dependencies
 
 ```bash
-cd /home/miles/workspace/openbrain
+cd /path/to/openbrain
 
 # Create virtual environment (recommended)
 python3 -m venv venv
@@ -39,29 +39,19 @@ pip install -r requirements.txt
 ### 2. Initialize Database
 
 ```bash
-# Activate virtual environment first
-source venv/bin/activate
-
-# Initialize database
-./venv/bin/python3 brain_cli.py init
+./brain init
 ```
 
 This creates the SQLite database at `data/brain.db`.
 
 ### 3. Configure MCP Client
 
-To use OpenBrain from Claude Code, create or edit `~/.config/claude/mcp_settings.json`:
+To use OpenBrain from Claude Code, register it as a user-scoped MCP server:
 
-```json
-{
-  "mcpServers": {
-    "openbrain": {
-      "command": "/home/miles/workspace/openbrain/venv/bin/python3",
-      "args": ["/home/miles/workspace/openbrain/brain_mcp_server.py"],
-      "env": {}
-    }
-  }
-}
+```bash
+claude mcp add --scope user --transport stdio openbrain -- \
+  /path/to/openbrain/venv/bin/python3 \
+  /path/to/openbrain/brain_mcp_server.py
 ```
 
 Then restart Claude Code to load the MCP server.
@@ -72,47 +62,33 @@ Then restart Claude Code to load the MCP server.
 
 **Add a thought:**
 ```bash
-./venv/bin/python3 brain_cli.py add "Interesting idea about local AI systems"
-./venv/bin/python3 brain_cli.py add "Another thought" --tags ai,programming
+brain add "Interesting idea about local AI systems"
+brain add "Another thought" --tags ai,programming
 ```
 
 **List recent thoughts:**
 ```bash
-./venv/bin/python3 brain_cli.py list
-./venv/bin/python3 brain_cli.py list --limit 10
+brain list
+brain list --limit 10
 ```
 
 **Search semantically:**
 ```bash
-./venv/bin/python3 brain_cli.py search "artificial intelligence"
+brain search "artificial intelligence"
+brain search "artificial intelligence" --threshold 0.5
 ```
 
 **View statistics:**
 ```bash
-./venv/bin/python3 brain_cli.py stats
+brain stats
 ```
 
-### Optional: Easier CLI Access
+### Shell Alias Setup
 
-**Option 1: Use the wrapper script directly**
-```bash
-cd /home/miles/workspace/openbrain
-./brain add "My thought"
-./brain search "query"
-```
-
-**Option 2: Create Shell Alias**
-
-Add to your `~/.bashrc` or `~/.zshrc`:
+Add to your `~/.bashrc` or `~/.zshrc` to use `brain` from anywhere:
 
 ```bash
-alias brain='/home/miles/workspace/openbrain/brain'
-```
-
-Then you can use from anywhere:
-```bash
-brain add "My thought"
-brain search "query"
+alias brain='/path/to/openbrain/brain'
 ```
 
 ### MCP Tools (from Claude)
@@ -137,7 +113,7 @@ Claude will use the `search_brain` tool to find relevant thoughts.
 
 | Tool | Description | Parameters |
 |------|-------------|------------|
-| `search_brain` | Semantic search across thoughts | `query` (string), `limit` (int, default 10) |
+| `search_brain` | Semantic search across thoughts | `query` (string), `limit` (int, default 10), `threshold` (float 0-1, optional) |
 | `list_recent_thoughts` | Browse recent thoughts | `limit` (int, default 20), `offset` (int) |
 | `add_thought` | Capture a new thought | `content` (string), `tags` (string, optional) |
 | `brain_stats` | Get database statistics | None |
@@ -156,7 +132,7 @@ embeddings:
 
 search:
   default_limit: 10  # Default number of search results
-  similarity_threshold: 0.7  # Minimum similarity score (0-1)
+  similarity_threshold: 0.3  # Minimum similarity score (0-1)
 
 mcp:
   server_name: "local-openbrain"
@@ -189,8 +165,8 @@ brew install python
 
 ### MCP Server Not Appearing
 
-1. Verify `mcp_settings.json` path is correct
-2. Check the `args` path points to your `brain_mcp_server.py`
+1. Verify the server is registered: `claude mcp list`
+2. Check that paths in the registration command are correct
 3. Restart Claude Code completely
 4. Check stderr logs for errors
 
