@@ -37,15 +37,20 @@ class EmbeddingGenerator:
         if self._model is None:
             print(f"Loading embedding model: {self.model_name}", file=sys.stderr, flush=True)
             print("(First run will download ~90MB from HuggingFace)", file=sys.stderr, flush=True)
-            # Suppress stdout output from transformers/HuggingFace during model load
-            # (MCP stdio transport requires stdout to be exclusively JSON-RPC)
+            # Suppress stdout/stderr output from transformers/HuggingFace during model load.
+            # Newer transformers versions print LOAD REPORT to stderr; MCP stdio transport
+            # requires stdout to be exclusively JSON-RPC so both must be silenced.
             old_stdout = sys.stdout
+            old_stderr = sys.stderr
             sys.stdout = open(os.devnull, 'w')
+            sys.stderr = open(os.devnull, 'w')
             try:
                 self._model = SentenceTransformer(self.model_name, device=self.device)
             finally:
                 sys.stdout.close()
+                sys.stderr.close()
                 sys.stdout = old_stdout
+                sys.stderr = old_stderr
             print("Model loaded successfully!", file=sys.stderr, flush=True)
         return self._model
 
