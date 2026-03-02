@@ -1,5 +1,7 @@
 """Embedding generation using sentence-transformers for semantic search."""
 
+import sys
+import os
 from typing import List, Optional
 import numpy as np
 
@@ -33,10 +35,18 @@ class EmbeddingGenerator:
             Loaded SentenceTransformer model
         """
         if self._model is None:
-            print(f"Loading embedding model: {self.model_name}", flush=True)
-            print("(First run will download ~90MB from HuggingFace)", flush=True)
-            self._model = SentenceTransformer(self.model_name, device=self.device)
-            print("Model loaded successfully!", flush=True)
+            print(f"Loading embedding model: {self.model_name}", file=sys.stderr, flush=True)
+            print("(First run will download ~90MB from HuggingFace)", file=sys.stderr, flush=True)
+            # Suppress stdout output from transformers/HuggingFace during model load
+            # (MCP stdio transport requires stdout to be exclusively JSON-RPC)
+            old_stdout = sys.stdout
+            sys.stdout = open(os.devnull, 'w')
+            try:
+                self._model = SentenceTransformer(self.model_name, device=self.device)
+            finally:
+                sys.stdout.close()
+                sys.stdout = old_stdout
+            print("Model loaded successfully!", file=sys.stderr, flush=True)
         return self._model
 
     def generate_embedding(self, text: str) -> np.ndarray:

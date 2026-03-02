@@ -11,8 +11,9 @@ from mcp.server import Server
 from mcp.server.stdio import stdio_server
 from mcp.types import Tool, TextContent
 
-from brain_db import BrainDatabase
-from brain_embeddings import EmbeddingGenerator
+# NOTE: brain_db and brain_embeddings are imported lazily inside get_db()/get_embedder()
+# to avoid slow import-time side effects (sentence_transformers takes ~5s to import).
+# This lets the MCP stdio handshake complete instantly.
 
 
 def load_config():
@@ -26,16 +27,39 @@ def load_config():
         return yaml.safe_load(f)
 
 
-# Load config
+# Load config (lightweight, no heavy imports)
 config = load_config()
 
-# Initialize database and embedder
+# Lazy-initialized globals — heavy model loading is deferred to first tool call
+# so the MCP stdio transport can start immediately and not timeout.
 db_path = Path(__file__).parent / config['database']['path']
-db = BrainDatabase(str(db_path))
-embedder = EmbeddingGenerator(
-    model_name=config['embeddings']['model'],
-    device=config['embeddings']['device']
-)
+db = None
+embedder = None
+
+
+def get_db():
+    """Lazy-initialize database connection."""
+    global db
+    if db is None:
+        from brain_db import BrainDatabase
+        db = BrainDatabase(str(db_path))
+        db.init_database()
+    return db
+
+
+def get_embedder():
+    """Lazy-initialize embedding model (takes ~3-5s, must not block MCP startup)."""
+    global embedder
+    if embedder is None:
+        from brain_embeddings import EmbeddingGenerator
+        print("Loading embedding model...", file=sys.stderr)
+        embedder = EmbeddingGenerator(
+            model_name=config['embeddings']['model'],
+            device=config['embeddings']['device']
+        )
+        embedder.model  # Trigger actual weight loading
+        print("Model loaded successfully!", file=sys.stderr)
+    return embedder
 
 # Create MCP server
 server = Server(config['mcp']['server_name'])
@@ -141,11 +165,11 @@ async def search_brain(arguments: dict) -> list[TextContent]:
         return [TextContent(type="text", text="Error: query is required")]
 
     # Generate query embedding
-    query_embedding = embedder.generate_embedding(query)
+    query_embedding = get_embedder().generate_embedding(query)
 
     # Search database
     threshold = config['search']['similarity_threshold']
-    results = db.semantic_search(query_embedding, limit=limit, threshold=threshold)
+    results = get_db().semantic_search(query_embedding, limit=limit, threshold=threshold)
 
     if not results:
         return [TextContent(
@@ -174,7 +198,7 @@ async def list_recent_thoughts(arguments: dict) -> list[TextContent]:
     limit = arguments.get("limit", 20)
     offset = arguments.get("offset", 0)
 
-    thoughts = db.list_recent(limit=limit, offset=offset)
+    thoughts = get_db().list_recent(limit=limit, offset=offset)
 
     if not thoughts:
         return [TextContent(
@@ -206,10 +230,10 @@ async def add_thought(arguments: dict) -> list[TextContent]:
         return [TextContent(type="text", text="Error: content is required")]
 
     # Generate embedding
-    embedding = embedder.generate_embedding(content)
+    embedding = get_embedder().generate_embedding(content)
 
     # Store in database
-    thought_id = db.insert_thought(content, embedding, tags=tags)
+    thought_id = get_db().insert_thought(content, embedding, tags=tags)
 
     output = f"✓ Thought captured successfully! (ID: {thought_id})\n"
     output += f"Content: {content}\n"
@@ -221,7 +245,7 @@ async def add_thought(arguments: dict) -> list[TextContent]:
 
 async def brain_stats(arguments: dict) -> list[TextContent]:
     """Get brain statistics."""
-    stats = db.get_stats()
+    stats = get_db().get_stats()
 
     output = "OpenBrain Statistics:\n\n"
     output += f"Total thoughts: {stats['total_thoughts']}\n"
@@ -244,18 +268,14 @@ async def brain_stats(arguments: dict) -> list[TextContent]:
 
 
 async def main():
-    """Run the MCP server."""
+    """Run the MCP server.
+
+    Starts the stdio transport immediately — heavy model loading is deferred
+    to the first tool call so Claude Code doesn't timeout during handshake.
+    """
     print("Starting OpenBrain MCP server...", file=sys.stderr)
     print(f"Database: {db_path}", file=sys.stderr)
-    print(f"Model: {config['embeddings']['model']}", file=sys.stderr)
-
-    # Initialize database if needed
-    db.init_database()
-
-    # Pre-load embedding model
-    print("Loading embedding model...", file=sys.stderr)
-    embedder.model  # Trigger lazy load
-    print("Model loaded successfully!", file=sys.stderr)
+    print(f"Model: {config['embeddings']['model']} (will load on first use)", file=sys.stderr)
 
     async with stdio_server() as (read_stream, write_stream):
         print("MCP server ready!", file=sys.stderr)
