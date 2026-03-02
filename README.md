@@ -25,6 +25,12 @@ A fully local personal knowledge system with semantic search, inspired by [Nate 
 
 ```bash
 cd /home/miles/workspace/openbrain
+
+# Create virtual environment (recommended)
+python3 -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+
+# Install dependencies
 pip install -r requirements.txt
 ```
 
@@ -33,7 +39,11 @@ pip install -r requirements.txt
 ### 2. Initialize Database
 
 ```bash
-python3 brain_cli.py init
+# Activate virtual environment first
+source venv/bin/activate
+
+# Initialize database
+./venv/bin/python3 brain_cli.py init
 ```
 
 This creates the SQLite database at `data/brain.db`.
@@ -46,7 +56,7 @@ To use OpenBrain from Claude Code, create or edit `~/.config/claude/mcp_settings
 {
   "mcpServers": {
     "openbrain": {
-      "command": "python3",
+      "command": "/home/miles/workspace/openbrain/venv/bin/python3",
       "args": ["/home/miles/workspace/openbrain/brain_mcp_server.py"],
       "env": {}
     }
@@ -62,35 +72,44 @@ Then restart Claude Code to load the MCP server.
 
 **Add a thought:**
 ```bash
-python3 brain_cli.py add "Interesting idea about local AI systems"
-python3 brain_cli.py add "Another thought" --tags ai,programming
+./venv/bin/python3 brain_cli.py add "Interesting idea about local AI systems"
+./venv/bin/python3 brain_cli.py add "Another thought" --tags ai,programming
 ```
 
 **List recent thoughts:**
 ```bash
-python3 brain_cli.py list
-python3 brain_cli.py list --limit 10
+./venv/bin/python3 brain_cli.py list
+./venv/bin/python3 brain_cli.py list --limit 10
 ```
 
 **Search semantically:**
 ```bash
-python3 brain_cli.py search "artificial intelligence"
+./venv/bin/python3 brain_cli.py search "artificial intelligence"
 ```
 
 **View statistics:**
 ```bash
-python3 brain_cli.py stats
+./venv/bin/python3 brain_cli.py stats
 ```
 
-### Optional: Create Shell Alias
+### Optional: Easier CLI Access
+
+**Option 1: Use the wrapper script directly**
+```bash
+cd /home/miles/workspace/openbrain
+./brain add "My thought"
+./brain search "query"
+```
+
+**Option 2: Create Shell Alias**
 
 Add to your `~/.bashrc` or `~/.zshrc`:
 
 ```bash
-alias brain='python3 /home/miles/workspace/openbrain/brain_cli.py'
+alias brain='/home/miles/workspace/openbrain/brain'
 ```
 
-Then you can use:
+Then you can use from anywhere:
 ```bash
 brain add "My thought"
 brain search "query"
